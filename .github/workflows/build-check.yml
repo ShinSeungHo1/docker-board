@@ -20,32 +20,32 @@ jobs:
       run:
         shell: bash
     env:
-      EXPECTED_VERSION: 1.1.0
+      EXPECTED_VERSION: 1.2.0
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Bild image
+      - name: Build image
         run: docker compose -p docker-board-ci -f compose.ci.yaml build app
 
-      - name: Start test Services
+      - name: Start test services
         run: docker compose -p docker-board-ci -f compose.ci.yaml up -d --wait --wait-timeout 90
 
-      - name: Check response
+      - name: Check responses
         run: |
           curl --fail --silent --show-error --max-time 5 http://127.0.0.1:18080/health | tee health.json
           jq --exit-status '.status == "ok" and .storage == "mysql"' health.json
           curl --fail --silent --show-error --max-time 5 http://127.0.0.1:18080/version | tee version.json
           jq --exit-status --arg expected "$EXPECTED_VERSION" '.version == $expected' version.json
 
-      - name: Chekcks Passed
+      - name: Checks passed
         run: echo "BUILD_AND_CHECK_OK"
 
       - name: Prepare image references
         run: |
-          OWNER=$(printf "%s\n" "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          OWNER=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           IMAGE="ghcr.io/$OWNER/docker-board"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "VERSION_TAG=$EXPECTED_VERSION" >> "$GITHUB_ENV"
@@ -63,7 +63,7 @@ jobs:
           docker push "$IMAGE:$COMMIT_TAG"
           docker push "$IMAGE:$VERSION_TAG"
 
-      - name: Record Published Image
+      - name: Record published image
         run: |
           docker buildx imagetools inspect "$IMAGE:$COMMIT_TAG" --format '{{json .Manifest}}' > manifest.json
           DIGEST=$(jq --exit-status --raw-output '.digest | select(test("^sha256:[0-9a-f]{64}$"))' manifest.json)
